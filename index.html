@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoCalc — Kalkulator Geometri</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0d0d0d;
+    --paper: #f5f0e8;
+    --accent: #e85d26;
+    --accent2: #2659e8;
+    --muted: #7a7570;
+    --card: #fff9f0;
+    --border: #0d0d0d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  .mono { font-family: 'Space Mono', monospace; }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .btn-ink {
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+    box-shadow: 3px 3px 0 var(--accent);
+  }
+  .btn-ink:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--accent);
+  }
+  .btn-ink:active { transform: translate(0,0); box-shadow: 1px 1px 0 var(--accent); }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+    box-shadow: 3px 3px 0 var(--muted);
+  }
+  .btn-outline:hover { background: var(--ink); color: var(--paper); box-shadow: 5px 5px 0 var(--accent); transform: translate(-2px,-2px); }
+
+  .btn-accent {
+    background: var(--accent);
+    color: #fff;
+    border: 2px solid var(--ink);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .btn-accent:hover { transform: translate(-2px,-2px); box-shadow: 5px 5px 0 var(--ink); }
+  .btn-accent:active { transform: translate(0,0); box-shadow: 1px 1px 0 var(--ink); }
+
+  .btn-blue {
+    background: var(--accent2);
+    color: #fff;
+    border: 2px solid var(--ink);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .btn-blue:hover { transform: translate(-2px,-2px); box-shadow: 5px 5px 0 var(--ink); }
+
+  .card {
+    background: var(--card);
+    border: 2px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .shape-btn {
+    background: var(--card);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+  }
+  .shape-btn:hover { transform: translate(-2px,-2px); box-shadow: 5px 5px 0 var(--accent); background: var(--paper); }
+  .shape-btn.active { background: var(--ink); color: var(--paper); box-shadow: 5px 5px 0 var(--accent); }
+
+  .input-field {
+    background: #fff;
+    border: 2px solid var(--ink);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    padding: 8px 12px;
+    width: 100%;
+    outline: none;
+    transition: box-shadow 0.15s;
+  }
+  .input-field:focus { box-shadow: 3px 3px 0 var(--accent); }
+
+  .result-box {
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--ink);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .tab-btn {
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+    padding: 8px 16px;
+    border: 2px solid var(--ink);
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--card);
+  }
+  .tab-btn:hover { background: var(--paper); }
+  .tab-btn.active { background: var(--ink); color: var(--paper); }
+
+  .history-item {
+    border: 1.5px solid var(--ink);
+    background: var(--card);
+    transition: all 0.15s;
+  }
+  .history-item:hover { box-shadow: 3px 3px 0 var(--accent); transform: translate(-1px,-1px); }
+
+  /* SVG shape preview */
+  .shape-svg { display: flex; justify-content: center; align-items: center; }
+
+  /* Page transitions */
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    border: 1.5px solid currentColor;
+    padding: 2px 6px;
+  }
+
+  /* Decorative grid lines */
+  .grid-bg {
+    background-image: linear-gradient(rgba(13,13,13,0.04) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(13,13,13,0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .switch-3d-btn {
+    background: var(--accent2);
+    color: #fff;
+    border: 2px solid var(--ink);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+  .switch-3d-btn:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--ink); }
+</style>
+</head>
+<body class="grid-bg relative z-10">
+
+<!-- HEADER -->
+<header class="relative z-10 border-b-2 border-ink" style="border-color:var(--ink); background:var(--ink);">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <svg width="28" height="28" viewBox="0 0 28 28"><polygon points="14,2 26,26 2,26" fill="#e85d26" stroke="#f5f0e8" stroke-width="1.5"/><circle cx="14" cy="14" r="5" fill="none" stroke="#f5f0e8" stroke-width="1.5"/></svg>
+      <span class="text-xl font-extrabold text-white tracking-tight" style="font-family:'Syne',sans-serif;">GeoCalc</span>
+      <span class="badge text-white border-white opacity-60">v2.0</span>
+    </div>
+    <button onclick="showHistory()" class="tab-btn text-white border-white bg-transparent hover:bg-white hover:text-black flex items-center gap-2">
+      <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/></svg>
+      HISTORY
+    </button>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 py-8 relative z-10">
+
+  <!-- PAGE: SPLASH -->
+  <div id="page-splash" class="page active">
+    <div class="text-center mb-12 mt-4">
+      <p class="section-label mb-3">Kalkulator Geometri Lengkap</p>
+      <h1 class="text-5xl font-extrabold leading-none tracking-tight mb-4" style="font-size:clamp(2.5rem,8vw,5rem);">
+        Hitung Bentuk<br><span style="color:var(--accent);">2D & 3D</span>
+      </h1>
+      <p class="text-base max-w-md mx-auto" style="color:var(--muted); font-family:'Space Mono',monospace; font-size:0.85rem;">
+        Lingkaran, persegi, trapesium, kubus, bola, dan banyak lagi.<br>Input bilangan bulat, pecahan, maupun desimal.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-2xl mx-auto">
+      <!-- 2D Card -->
+      <div class="card p-8 cursor-pointer group" onclick="selectDimension('2D')" style="transition:all 0.2s;">
+        <div class="shape-svg mb-5">
+          <svg width="80" height="80" viewBox="0 0 80 80">
+            <rect x="10" y="10" width="60" height="60" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+            <circle cx="40" cy="40" r="20" fill="var(--accent)" opacity="0.3" stroke="var(--accent)" stroke-width="2"/>
+            <polygon points="40,15 65,55 15,55" fill="var(--accent2)" opacity="0.3" stroke="var(--accent2)" stroke-width="2"/>
+          </svg>
+        </div>
+        <h2 class="text-2xl font-extrabold mb-2">Bangun 2D</h2>
+        <p class="text-sm mb-5" style="color:var(--muted); font-family:'Space Mono',monospace;">Luas & keliling</p>
+        <ul class="text-xs space-y-1 mb-6" style="font-family:'Space Mono',monospace; color:var(--muted);">
+          <li>○ Lingkaran</li>
+          <li>□ Persegi & Persegi Panjang</li>
+          <li>◇ Belah Ketupat & Layang-layang</li>
+          <li>⌗ Trapesium & Segitiga</li>
+          <li>⬡ Jajar Genjang & Elips</li>
+        </ul>
+        <button class="btn-ink w-full py-3 text-sm">PILIH 2D →</button>
+      </div>
+
+      <!-- 3D Card -->
+      <div class="card p-8 cursor-pointer group" onclick="selectDimension('3D')" style="transition:all 0.2s;">
+        <div class="shape-svg mb-5">
+          <svg width="80" height="80" viewBox="0 0 80 80">
+            <path d="M40 8 L70 24 L70 56 L40 72 L10 56 L10 24 Z" fill="var(--accent2)" opacity="0.2" stroke="var(--accent2)" stroke-width="2"/>
+            <path d="M40 8 L40 40 M40 40 L70 24 M40 40 L10 24" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4,2"/>
+            <sphere cx="40" cy="40" r="20"/>
+            <ellipse cx="40" cy="55" rx="18" ry="6" fill="var(--accent)" opacity="0.25" stroke="var(--accent)" stroke-width="2"/>
+          </svg>
+        </div>
+        <h2 class="text-2xl font-extrabold mb-2">Bangun 3D</h2>
+        <p class="text-sm mb-5" style="color:var(--muted); font-family:'Space Mono',monospace;">Volume & luas permukaan</p>
+        <ul class="text-xs space-y-1 mb-6" style="font-family:'Space Mono',monospace; color:var(--muted);">
+          <li>◻ Kubus & Balok</li>
+          <li>● Bola & Tabung</li>
+          <li>▲ Kerucut & Prisma Segitiga</li>
+          <li>◇ Limas Segiempat</li>
+          <li>⬡ Prisma Segi Enam</li>
+        </ul>
+        <button class="btn-accent w-full py-3 text-sm">PILIH 3D →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: 2D SHAPE PICKER -->
+  <div id="page-2d" class="page">
+    <div class="flex items-center gap-3 mb-6">
+      <button onclick="goBack('page-splash')" class="btn-outline px-4 py-2 text-sm">← BACK</button>
+      <div>
+        <p class="section-label">Mode</p>
+        <h2 class="text-2xl font-extrabold">Pilih Bangun 2D</h2>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('lingkaran')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" fill="var(--accent)" opacity="0.2" stroke="var(--accent)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Lingkaran</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">r → Luas, Keliling</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('persegi')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" fill="var(--accent2)" opacity="0.2" stroke="var(--accent2)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Persegi</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">s → Luas, Keliling</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('persegipanjang')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><rect x="4" y="12" width="40" height="24" fill="var(--accent)" opacity="0.15" stroke="var(--accent)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Persegi Panjang</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">p, l → Luas, Keliling</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('segitiga')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><polygon points="24,5 44,42 4,42" fill="var(--accent2)" opacity="0.2" stroke="var(--accent2)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Segitiga</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">a, t → Luas</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('belahketupat')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><polygon points="24,4 44,24 24,44 4,24" fill="var(--accent)" opacity="0.2" stroke="var(--accent)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Belah Ketupat</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">d1, d2 → Luas</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('layanglayang')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><polygon points="24,4 40,22 24,44 8,22" fill="var(--accent2)" opacity="0.2" stroke="var(--accent2)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Layang-layang</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">d1, d2 → Luas</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('trapesium')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><polygon points="10,40 38,40 44,10 4,10" fill="var(--accent)" opacity="0.2" stroke="var(--accent)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Trapesium</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">a, b, t → Luas</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('jajargenjang')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><polygon points="12,40 44,40 36,8 4,8" fill="var(--accent2)" opacity="0.2" stroke="var(--accent2)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Jajar Genjang</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">a, t → Luas</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select2DShape('elips')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="22" ry="13" fill="var(--accent)" opacity="0.2" stroke="var(--accent)" stroke-width="2.5"/></svg>
+        <div class="font-bold text-sm">Elips</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">a, b → Luas</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: 3D SHAPE PICKER -->
+  <div id="page-3d" class="page">
+    <div class="flex items-center gap-3 mb-6">
+      <button onclick="goBack('page-splash')" class="btn-outline px-4 py-2 text-sm">← BACK</button>
+      <div>
+        <p class="section-label">Mode</p>
+        <h2 class="text-2xl font-extrabold">Pilih Bangun 3D</h2>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('kubus')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <rect x="8" y="16" width="26" height="26" fill="var(--accent2)" opacity="0.2" stroke="var(--accent2)" stroke-width="2"/>
+          <polygon points="8,16 20,6 46,6 46,32 34,42 34,16" fill="var(--accent2)" opacity="0.1" stroke="var(--accent2)" stroke-width="2"/>
+          <line x1="8" y1="16" x2="20" y2="6" stroke="var(--accent2)" stroke-width="2"/>
+          <line x1="34" y1="16" x2="46" y2="6" stroke="var(--accent2)" stroke-width="2"/>
+          <line x1="20" y1="6" x2="46" y2="6" stroke="var(--accent2)" stroke-width="2"/>
+        </svg>
+        <div class="font-bold text-sm">Kubus</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">s → V, LP</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('balok')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <rect x="4" y="18" width="28" height="22" fill="var(--accent)" opacity="0.2" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="4,18 16,8 44,8 44,30 32,40 32,18" fill="var(--accent)" opacity="0.1" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="4" y1="18" x2="16" y2="8" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="32" y1="18" x2="44" y2="8" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="16" y1="8" x2="44" y2="8" stroke="var(--accent)" stroke-width="2"/>
+        </svg>
+        <div class="font-bold text-sm">Balok</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">p, l, t → V, LP</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('bola')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="19" fill="var(--accent2)" opacity="0.15" stroke="var(--accent2)" stroke-width="2"/>
+          <ellipse cx="24" cy="24" rx="19" ry="6" fill="none" stroke="var(--accent2)" stroke-width="1.5" stroke-dasharray="4,2"/>
+        </svg>
+        <div class="font-bold text-sm">Bola</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">r → V, LP</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('tabung')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <ellipse cx="24" cy="12" rx="18" ry="6" fill="var(--accent)" opacity="0.3" stroke="var(--accent)" stroke-width="2"/>
+          <rect x="6" y="12" width="36" height="26" fill="var(--accent)" opacity="0.1"/>
+          <ellipse cx="24" cy="38" rx="18" ry="6" fill="var(--accent)" opacity="0.2" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="6" y1="12" x2="6" y2="38" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="42" y1="12" x2="42" y2="38" stroke="var(--accent)" stroke-width="2"/>
+        </svg>
+        <div class="font-bold text-sm">Tabung</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">r, t → V, LP</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('kerucut')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <polygon points="24,4 6,40 42,40" fill="var(--accent2)" opacity="0.15" stroke="var(--accent2)" stroke-width="2"/>
+          <ellipse cx="24" cy="40" rx="18" ry="5" fill="var(--accent2)" opacity="0.25" stroke="var(--accent2)" stroke-width="2"/>
+        </svg>
+        <div class="font-bold text-sm">Kerucut</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">r, t → V, LP</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('prismasegitiga')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <polygon points="24,4 42,36 6,36" fill="var(--accent)" opacity="0.15" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="24,14 42,46 6,46" fill="var(--accent)" opacity="0.1" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="24" y1="4" x2="24" y2="14" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="42" y1="36" x2="42" y2="46" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="6" y1="36" x2="6" y2="46" stroke="var(--accent)" stroke-width="2"/>
+        </svg>
+        <div class="font-bold text-sm">Prisma Segitiga</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">a, t_s, t_p → V, LP</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('limassegiempat')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <rect x="6" y="30" width="36" height="12" fill="var(--accent2)" opacity="0.2" stroke="var(--accent2)" stroke-width="2"/>
+          <polygon points="24,4 6,30 42,30" fill="var(--accent2)" opacity="0.15" stroke="var(--accent2)" stroke-width="2"/>
+          <line x1="24" y1="4" x2="42" y2="42" stroke="var(--accent2)" stroke-width="1.5" stroke-dasharray="3,2"/>
+        </svg>
+        <div class="font-bold text-sm">Limas Segiempat</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">s, t → V, LP</div>
+      </div>
+      <div class="shape-btn p-5 text-center rounded-none" onclick="select3DShape('prismasegienam')">
+        <svg class="mx-auto mb-3" width="48" height="48" viewBox="0 0 48 48">
+          <polygon points="24,4 38,12 38,28 24,36 10,28 10,12" fill="var(--accent)" opacity="0.15" stroke="var(--accent)" stroke-width="2"/>
+          <polygon points="24,14 38,22 38,38 24,46 10,38 10,22" fill="var(--accent)" opacity="0.08" stroke="var(--accent)" stroke-width="1.5"/>
+          <line x1="24" y1="4" x2="24" y2="14" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="38" y1="12" x2="38" y2="22" stroke="var(--accent)" stroke-width="2"/>
+          <line x1="10" y1="12" x2="10" y2="22" stroke="var(--accent)" stroke-width="2"/>
+        </svg>
+        <div class="font-bold text-sm">Prisma Segi Enam</div>
+        <div class="text-xs mt-1" style="color:var(--muted); font-family:'Space Mono',monospace;">s, t → V, LP</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: CALCULATOR -->
+  <div id="page-calc" class="page">
+    <div class="flex items-center gap-3 mb-6 flex-wrap">
+      <button id="calc-back-btn" onclick="calcGoBack()" class="btn-outline px-4 py-2 text-sm">← BACK</button>
+      <div class="flex-1">
+        <p class="section-label" id="calc-mode-label">Mode</p>
+        <h2 class="text-2xl font-extrabold" id="calc-title">Kalkulator</h2>
+      </div>
+      <div id="switch-3d-section" class="hidden">
+        <button class="switch-3d-btn" onclick="switchTo3DVariant()">+ Hitung 3D ↗</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Inputs -->
+      <div class="card p-6">
+        <p class="section-label mb-4">Input</p>
+        <div id="input-fields" class="space-y-4"></div>
+        <button onclick="calculate()" class="btn-accent w-full py-3 mt-6 text-sm">HITUNG →</button>
+      </div>
+
+      <!-- Results -->
+      <div class="card p-6">
+        <p class="section-label mb-4">Hasil</p>
+        <div id="result-area">
+          <div class="text-center py-8" style="color:var(--muted); font-family:'Space Mono',monospace; font-size:0.8rem;">
+            Masukkan angka lalu klik HITUNG
+          </div>
+        </div>
+        <div id="formula-area" class="mt-4 hidden">
+          <p class="section-label mb-2">Rumus</p>
+          <div id="formula-text" class="text-xs p-3 border border-dashed" style="border-color:var(--muted); color:var(--muted); font-family:'Space Mono',monospace;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D Variant Tabs (for 2D shapes with 3D counterparts) -->
+    <div id="variant-3d-section" class="hidden mt-6">
+      <div class="flex items-center gap-2 mb-4 flex-wrap">
+        <span class="section-label">Turunan 3D dari bentuk ini:</span>
+      </div>
+      <div id="variant-tabs" class="flex flex-wrap gap-2"></div>
+    </div>
+  </div>
+
+  <!-- PAGE: HISTORY -->
+  <div id="page-history" class="page">
+    <div class="flex items-center gap-3 mb-6">
+      <button onclick="goBack(historyReturnPage)" class="btn-outline px-4 py-2 text-sm">← BACK</button>
+      <div class="flex-1">
+        <p class="section-label">Riwayat</p>
+        <h2 class="text-2xl font-extrabold">History Perhitungan</h2>
+      </div>
+      <button onclick="clearHistory()" class="btn-outline px-4 py-2 text-xs" style="color:var(--accent); border-color:var(--accent);">HAPUS SEMUA</button>
+    </div>
+
+    <div id="history-list"></div>
+  </div>
+
+</main>
+
+<script>
+// ==================== STATE ====================
+let currentDimension = null;
+let currentShape = null;
+let currentPage = 'page-splash';
+let historyReturnPage = 'page-splash';
+let history = JSON.parse(localStorage.getItem('geocalc-history') || '[]');
+let sharedInputs = {}; // persist inputs across shape switches
+
+// ==================== NAVIGATION ====================
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  currentPage = id;
+  window.scrollTo(0,0);
+}
+
+function goBack(target) {
+  showPage(target || 'page-splash');
+}
+
+function calcGoBack() {
+  if (currentDimension === '2D') goBack('page-2d');
+  else goBack('page-3d');
+}
+
+function selectDimension(dim) {
+  currentDimension = dim;
+  showPage(dim === '2D' ? 'page-2d' : 'page-3d');
+}
+
+function showHistory() {
+  historyReturnPage = currentPage;
+  renderHistory();
+  showPage('page-history');
+}
+
+// ==================== SHAPE CONFIG ====================
+const PI = Math.PI;
+
+const shapes2D = {
+  lingkaran: {
+    label: 'Lingkaran',
+    inputs: [{ key:'r', label:'Jari-jari (r)' }],
+    calc: (v) => {
+      const r = v.r;
+      return [
+        { label: 'Luas', value: PI*r*r, unit: 'satuan²', formula: 'L = π × r²' },
+        { label: 'Keliling', value: 2*PI*r, unit: 'satuan', formula: 'K = 2 × π × r' },
+        { label: 'Diameter', value: 2*r, unit: 'satuan', formula: 'd = 2r' },
+      ];
+    },
+    formula: 'L = π × r²   |   K = 2π × r',
+    variants3D: ['bola', 'tabung', 'kerucut'],
+  },
+  persegi: {
+    label: 'Persegi',
+    inputs: [{ key:'s', label:'Sisi (s)' }],
+    calc: (v) => [
+      { label: 'Luas', value: v.s*v.s, unit: 'satuan²', formula: 'L = s²' },
+      { label: 'Keliling', value: 4*v.s, unit: 'satuan', formula: 'K = 4s' },
+      { label: 'Diagonal', value: v.s*Math.sqrt(2), unit: 'satuan', formula: 'd = s√2' },
+    ],
+    formula: 'L = s²   |   K = 4s',
+    variants3D: ['kubus'],
+  },
+  persegipanjang: {
+    label: 'Persegi Panjang',
+    inputs: [{ key:'p', label:'Panjang (p)' }, { key:'l', label:'Lebar (l)' }],
+    calc: (v) => [
+      { label: 'Luas', value: v.p*v.l, unit: 'satuan²', formula: 'L = p × l' },
+      { label: 'Keliling', value: 2*(v.p+v.l), unit: 'satuan', formula: 'K = 2(p + l)' },
+      { label: 'Diagonal', value: Math.sqrt(v.p*v.p+v.l*v.l), unit: 'satuan', formula: 'd = √(p²+l²)' },
+    ],
+    formula: 'L = p × l   |   K = 2(p + l)',
+    variants3D: ['balok'],
+  },
+  segitiga: {
+    label: 'Segitiga',
+    inputs: [{ key:'a', label:'Alas (a)' }, { key:'t', label:'Tinggi (t)' }, { key:'s1', label:'Sisi 1' }, { key:'s2', label:'Sisi 2' }, { key:'s3', label:'Sisi 3' }],
+    calc: (v) => {
+      const res = [{ label: 'Luas', value: 0.5*v.a*v.t, unit: 'satuan²', formula: 'L = ½ × a × t' }];
+      if (v.s1 && v.s2 && v.s3) res.push({ label: 'Keliling', value: v.s1+v.s2+v.s3, unit: 'satuan', formula: 'K = s1 + s2 + s3' });
+      return res;
+    },
+    formula: 'L = ½ × a × t',
+    variants3D: ['prismasegitiga'],
+  },
+  belahketupat: {
+    label: 'Belah Ketupat',
+    inputs: [{ key:'d1', label:'Diagonal 1 (d₁)' }, { key:'d2', label:'Diagonal 2 (d₂)' }],
+    calc: (v) => {
+      const s = Math.sqrt((v.d1/2)**2 + (v.d2/2)**2);
+      return [
+        { label: 'Luas', value: 0.5*v.d1*v.d2, unit: 'satuan²', formula: 'L = ½ × d₁ × d₂' },
+        { label: 'Keliling', value: 4*s, unit: 'satuan', formula: 'K = 4s  (s=√((d₁/2)²+(d₂/2)²))' },
+      ];
+    },
+    formula: 'L = ½ × d₁ × d₂',
+    variants3D: [],
+  },
+  layanglayang: {
+    label: 'Layang-layang',
+    inputs: [{ key:'d1', label:'Diagonal 1 (d₁)' }, { key:'d2', label:'Diagonal 2 (d₂)' }],
+    calc: (v) => [
+      { label: 'Luas', value: 0.5*v.d1*v.d2, unit: 'satuan²', formula: 'L = ½ × d₁ × d₂' },
+    ],
+    formula: 'L = ½ × d₁ × d₂',
+    variants3D: [],
+  },
+  trapesium: {
+    label: 'Trapesium',
+    inputs: [{ key:'a', label:'Sisi Sejajar 1 (a)' }, { key:'b', label:'Sisi Sejajar 2 (b)' }, { key:'t', label:'Tinggi (t)' }],
+    calc: (v) => [
+      { label: 'Luas', value: 0.5*(v.a+v.b)*v.t, unit: 'satuan²', formula: 'L = ½(a+b)×t' },
+    ],
+    formula: 'L = ½ × (a + b) × t',
+    variants3D: [],
+  },
+  jajargenjang: {
+    label: 'Jajar Genjang',
+    inputs: [{ key:'a', label:'Alas (a)' }, { key:'t', label:'Tinggi (t)' }, { key:'s', label:'Sisi Miring (s)' }],
+    calc: (v) => {
+      const res = [{ label: 'Luas', value: v.a*v.t, unit: 'satuan²', formula: 'L = a × t' }];
+      if (v.s) res.push({ label: 'Keliling', value: 2*(v.a+v.s), unit: 'satuan', formula: 'K = 2(a + s)' });
+      return res;
+    },
+    formula: 'L = a × t   |   K = 2(a + s)',
+    variants3D: [],
+  },
+  elips: {
+    label: 'Elips',
+    inputs: [{ key:'a', label:'Sumbu Mayor (a)' }, { key:'b', label:'Sumbu Minor (b)' }],
+    calc: (v) => [
+      { label: 'Luas', value: PI*v.a*v.b, unit: 'satuan²', formula: 'L = π × a × b' },
+      { label: 'Keliling (approx)', value: 2*PI*Math.sqrt((v.a*v.a+v.b*v.b)/2), unit: 'satuan', formula: 'K ≈ 2π√((a²+b²)/2)' },
+    ],
+    formula: 'L = π × a × b',
+    variants3D: [],
+  },
+};
+
+const shapes3D = {
+  kubus: {
+    label: 'Kubus',
+    parentShape: 'persegi',
+    inputs: [{ key:'s', label:'Sisi (s)' }],
+    calc: (v) => [
+      { label: 'Volume', value: v.s**3, unit: 'satuan³', formula: 'V = s³' },
+      { label: 'Luas Permukaan', value: 6*v.s*v.s, unit: 'satuan²', formula: 'LP = 6s²' },
+      { label: 'Diagonal Ruang', value: v.s*Math.sqrt(3), unit: 'satuan', formula: 'd = s√3' },
+    ],
+    formula: 'V = s³   |   LP = 6s²',
+  },
+  balok: {
+    label: 'Balok',
+    parentShape: 'persegipanjang',
+    inputs: [{ key:'p', label:'Panjang (p)' }, { key:'l', label:'Lebar (l)' }, { key:'t', label:'Tinggi (t)' }],
+    calc: (v) => [
+      { label: 'Volume', value: v.p*v.l*v.t, unit: 'satuan³', formula: 'V = p × l × t' },
+      { label: 'Luas Permukaan', value: 2*(v.p*v.l+v.p*v.t+v.l*v.t), unit: 'satuan²', formula: 'LP = 2(pl + pt + lt)' },
+      { label: 'Diagonal Ruang', value: Math.sqrt(v.p**2+v.l**2+v.t**2), unit: 'satuan', formula: 'd = √(p²+l²+t²)' },
+    ],
+    formula: 'V = p × l × t   |   LP = 2(pl + pt + lt)',
+  },
+  bola: {
+    label: 'Bola',
+    parentShape: 'lingkaran',
+    inputs: [{ key:'r', label:'Jari-jari (r)' }],
+    calc: (v) => [
+      { label: 'Volume', value: (4/3)*PI*v.r**3, unit: 'satuan³', formula: 'V = ⁴⁄₃ × π × r³' },
+      { label: 'Luas Permukaan', value: 4*PI*v.r**2, unit: 'satuan²', formula: 'LP = 4 × π × r²' },
+    ],
+    formula: 'V = ⁴⁄₃πr³   |   LP = 4πr²',
+  },
+  tabung: {
+    label: 'Tabung',
+    parentShape: 'lingkaran',
+    inputs: [{ key:'r', label:'Jari-jari (r)' }, { key:'t', label:'Tinggi (t)' }],
+    calc: (v) => [
+      { label: 'Volume', value: PI*v.r**2*v.t, unit: 'satuan³', formula: 'V = π × r² × t' },
+      { label: 'Luas Permukaan', value: 2*PI*v.r*(v.r+v.t), unit: 'satuan²', formula: 'LP = 2π × r(r + t)' },
+      { label: 'Luas Selimut', value: 2*PI*v.r*v.t, unit: 'satuan²', formula: 'LS = 2π × r × t' },
+    ],
+    formula: 'V = πr²t   |   LP = 2πr(r+t)',
+  },
+  kerucut: {
+    label: 'Kerucut',
+    parentShape: 'lingkaran',
+    inputs: [{ key:'r', label:'Jari-jari (r)' }, { key:'t', label:'Tinggi (t)' }],
+    calc: (v) => {
+      const s = Math.sqrt(v.r**2 + v.t**2);
+      return [
+        { label: 'Volume', value: (1/3)*PI*v.r**2*v.t, unit: 'satuan³', formula: 'V = ⅓ × π × r² × t' },
+        { label: 'Luas Permukaan', value: PI*v.r*(v.r+s), unit: 'satuan²', formula: 'LP = π × r(r + s)' },
+        { label: 'Garis Pelukis (s)', value: s, unit: 'satuan', formula: 's = √(r² + t²)' },
+      ];
+    },
+    formula: 'V = ⅓πr²t   |   LP = πr(r+s)',
+  },
+  prismasegitiga: {
+    label: 'Prisma Segitiga',
+    parentShape: 'segitiga',
+    inputs: [{ key:'a', label:'Alas Segitiga (a)' }, { key:'ts', label:'Tinggi Segitiga (t_s)' }, { key:'tp', label:'Tinggi Prisma (t_p)' }, { key:'s1', label:'Sisi 1' }, { key:'s2', label:'Sisi 2' }, { key:'s3', label:'Sisi 3' }],
+    calc: (v) => {
+      const las = 0.5*v.a*v.ts;
+      const k = v.s1+v.s2+v.s3;
+      return [
+        { label: 'Volume', value: las*v.tp, unit: 'satuan³', formula: 'V = Luas Alas × t_p' },
+        { label: 'Luas Permukaan', value: 2*las + k*v.tp, unit: 'satuan²', formula: 'LP = 2×L_alas + Keliling×t_p' },
+      ];
+    },
+    formula: 'V = ½ × a × t_s × t_p',
+  },
+  limassegiempat: {
+    label: 'Limas Segiempat',
+    parentShape: null,
+    inputs: [{ key:'s', label:'Sisi Alas (s)' }, { key:'t', label:'Tinggi (t)' }],
+    calc: (v) => {
+      const ts = Math.sqrt((v.s/2)**2 + v.t**2);
+      return [
+        { label: 'Volume', value: (1/3)*v.s**2*v.t, unit: 'satuan³', formula: 'V = ⅓ × s² × t' },
+        { label: 'Luas Permukaan', value: v.s**2 + 4*(0.5*v.s*ts), unit: 'satuan²', formula: 'LP = s² + 4×(½×s×t_s)' },
+      ];
+    },
+    formula: 'V = ⅓s²t   |   LP = s² + 2s×t_s',
+  },
+  prismasegienam: {
+    label: 'Prisma Segi Enam',
+    parentShape: null,
+    inputs: [{ key:'s', label:'Sisi Segi Enam (s)' }, { key:'t', label:'Tinggi Prisma (t)' }],
+    calc: (v) => {
+      const la = (3*Math.sqrt(3)/2)*v.s**2;
+      const k = 6*v.s;
+      return [
+        { label: 'Volume', value: la*v.t, unit: 'satuan³', formula: 'V = (3√3/2 × s²) × t' },
+        { label: 'Luas Permukaan', value: 2*la + k*v.t, unit: 'satuan²', formula: 'LP = 2×L_alas + 6s×t' },
+      ];
+    },
+    formula: 'V = (3√3/2)s²t',
+  },
+};
+
+// variant mappings: 2D -> 3D
+const variantMap = {
+  lingkaran: ['bola','tabung','kerucut'],
+  persegi: ['kubus'],
+  persegipanjang: ['balok'],
+  segitiga: ['prismasegitiga'],
+};
+
+// ==================== PARSE INPUT ====================
+function parseVal(str) {
+  if (!str || str.trim() === '') return null;
+  str = str.trim().replace(',', '.');
+  // handle fraction like 3/4
+  if (str.includes('/')) {
+    const [num, den] = str.split('/');
+    const n = parseFloat(num), d = parseFloat(den);
+    if (isNaN(n) || isNaN(d) || d === 0) return null;
+    return n / d;
+  }
+  const v = parseFloat(str);
+  return isNaN(v) ? null : v;
+}
+
+function fmt(n) {
+  if (n === null || n === undefined) return '-';
+  const s = +n.toFixed(6);
+  return s.toLocaleString('id-ID', { maximumFractionDigits: 6 });
+}
+
+// ==================== SELECT SHAPES ====================
+function select2DShape(shape) {
+  currentShape = shape;
+  currentDimension = '2D';
+  buildCalcPage(shape, '2D');
+  showPage('page-calc');
+}
+
+function select3DShape(shape) {
+  currentShape = shape;
+  currentDimension = '3D';
+  buildCalcPage(shape, '3D');
+  showPage('page-calc');
+}
+
+function buildCalcPage(shapeKey, dim) {
+  const cfg = dim === '2D' ? shapes2D[shapeKey] : shapes3D[shapeKey];
+  if (!cfg) return;
+
+  document.getElementById('calc-mode-label').textContent = dim === '2D' ? 'Bangun 2D — Luas & Keliling' : 'Bangun 3D — Volume & Luas Permukaan';
+  document.getElementById('calc-title').textContent = cfg.label;
+
+  // Build inputs
+  const container = document.getElementById('input-fields');
+  container.innerHTML = '';
+  cfg.inputs.forEach(inp => {
+    const saved = sharedInputs[inp.key];
+    container.innerHTML += `
+      <div>
+        <label class="block text-xs font-bold mb-1 section-label">${inp.label}</label>
+        <input type="text" id="inp-${inp.key}" class="input-field"
+          placeholder="misal: 7 atau 3/4 atau 2.5"
+          value="${saved !== undefined ? saved : ''}"
+          oninput="saveInput('${inp.key}', this.value)">
+      </div>
+    `;
+  });
+
+  // Result + formula reset
+  document.getElementById('result-area').innerHTML = `
+    <div class="text-center py-8" style="color:var(--muted); font-family:'Space Mono',monospace; font-size:0.8rem;">
+      Masukkan angka lalu klik HITUNG
+    </div>`;
+  document.getElementById('formula-area').classList.add('hidden');
+
+  // Switch 3D button for 2D shapes with variants
+  const sw3d = document.getElementById('switch-3d-section');
+  const varSec = document.getElementById('variant-3d-section');
+  const varTabs = document.getElementById('variant-tabs');
+
+  if (dim === '2D' && variantMap[shapeKey] && variantMap[shapeKey].length > 0) {
+    sw3d.classList.remove('hidden');
+    varSec.classList.remove('hidden');
+    varTabs.innerHTML = '';
+    variantMap[shapeKey].forEach(v3d => {
+      const c = shapes3D[v3d];
+      varTabs.innerHTML += `
+        <button class="tab-btn" onclick="switchToVariant3D('${v3d}')">${c.label}</button>
+      `;
+    });
+  } else {
+    sw3d.classList.add('hidden');
+    varSec.classList.add('hidden');
+  }
+
+  // auto calculate if all inputs filled
+  if (dim === '3D' || (dim === '2D')) {
+    tryAutoCalc(cfg);
+  }
+}
+
+function tryAutoCalc(cfg) {
+  const vals = {};
+  let allFilled = true;
+  cfg.inputs.forEach(inp => {
+    const el = document.getElementById(`inp-${inp.key}`);
+    const v = el ? parseVal(el.value) : null;
+    if (v === null) allFilled = false;
+    vals[inp.key] = v;
+  });
+  if (allFilled) calculate();
+}
+
+function saveInput(key, val) {
+  sharedInputs[key] = val;
+}
+
+function switchToVariant3D(shapeKey) {
+  currentShape = shapeKey;
+  currentDimension = '3D';
+  buildCalcPage(shapeKey, '3D');
+}
+
+function switchTo3DVariant() {
+  const variants = variantMap[currentShape];
+  if (variants && variants.length > 0) switchToVariant3D(variants[0]);
+}
+
+// ==================== CALCULATE ====================
+function calculate() {
+  const dim = currentDimension;
+  const cfg = dim === '2D' ? shapes2D[currentShape] : shapes3D[currentShape];
+  if (!cfg) return;
+
+  const vals = {};
+  let missing = [];
+  cfg.inputs.forEach(inp => {
+    const el = document.getElementById(`inp-${inp.key}`);
+    const v = el ? parseVal(el.value) : null;
+    // optional fields that can be skipped
+    vals[inp.key] = v !== null ? v : 0;
+    if (v === null && el && el.value.trim() !== '') missing.push(inp.label);
+    if (v !== null) saveInput(inp.key, el.value);
+  });
+
+  // Check required inputs (those that are truly needed)
+  const requiredKeys = cfg.inputs.filter(i => {
+    // fields like s1,s2,s3 in segitiga are optional
+    return !['s1','s2','s3'].includes(i.key);
+  });
+  let hasError = false;
+  requiredKeys.forEach(inp => {
+    const el = document.getElementById(`inp-${inp.key}`);
+    if (!el) return;
+    const v = parseVal(el.value);
+    if (v === null) {
+      el.style.boxShadow = '3px 3px 0 var(--accent)';
+      el.style.borderColor = 'var(--accent)';
+      hasError = true;
+    } else {
+      el.style.boxShadow = '';
+      el.style.borderColor = 'var(--ink)';
+    }
+  });
+  if (hasError) {
+    document.getElementById('result-area').innerHTML = `
+      <div class="result-box p-4 text-sm" style="background:var(--accent);">
+        ⚠ Lengkapi semua field yang diperlukan!
+      </div>`;
+    return;
+  }
+
+  let results;
+  try {
+    results = cfg.calc(vals);
+  } catch(e) {
+    document.getElementById('result-area').innerHTML = `<div class="result-box p-4 text-sm" style="background:var(--accent);">Error kalkulasi</div>`;
+    return;
+  }
+
+  // Render results
+  let html = '';
+  results.forEach(r => {
+    html += `
+      <div class="result-box p-4 mb-3">
+        <div class="text-xs opacity-60 mb-1 tracking-widest">${r.label}</div>
+        <div class="text-2xl font-bold">${fmt(r.value)} <span class="text-sm opacity-60">${r.unit}</span></div>
+        ${r.formula ? `<div class="text-xs opacity-50 mt-1">${r.formula}</div>` : ''}
+      </div>`;
+  });
+  document.getElementById('result-area').innerHTML = html;
+
+  // Formula
+  document.getElementById('formula-area').classList.remove('hidden');
+  document.getElementById('formula-text').textContent = cfg.formula;
+
+  // Save to history
+  const entry = {
+    id: Date.now(),
+    dim,
+    shape: cfg.label,
+    inputs: { ...vals },
+    results: results.map(r => ({ label: r.label, value: r.value, unit: r.unit })),
+    time: new Date().toLocaleString('id-ID'),
+  };
+  history.unshift(entry);
+  if (history.length > 50) history.pop();
+  localStorage.setItem('geocalc-history', JSON.stringify(history));
+
+  // Auto check 3D if variant available and all inputs present
+  if (dim === '2D' && variantMap[currentShape]) {
+    document.getElementById('variant-3d-section').classList.remove('hidden');
+  }
+}
+
+// ==================== HISTORY ====================
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (history.length === 0) {
+    list.innerHTML = `<div class="text-center py-16" style="color:var(--muted); font-family:'Space Mono',monospace; font-size:0.85rem;">Belum ada riwayat perhitungan</div>`;
+    return;
+  }
+  list.innerHTML = history.map(e => `
+    <div class="history-item p-4 mb-3 cursor-pointer" onclick="loadFromHistory(${e.id})">
+      <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <span class="badge" style="background:${e.dim==='2D'?'var(--accent2)':'var(--accent)'}; color:#fff; border-color:transparent;">${e.dim}</span>
+          <span class="font-bold text-sm">${e.shape}</span>
+        </div>
+        <span class="section-label">${e.time}</span>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        ${Object.entries(e.inputs).filter(([k,v]) => v && v !== 0).map(([k,v]) => `<span class="text-xs mono" style="color:var(--muted);">${k}=${v}</span>`).join(' ')}
+      </div>
+      <div class="flex flex-wrap gap-4 mt-2">
+        ${e.results.map(r => `<span class="text-sm mono"><b>${fmt(r.value)}</b> <span style="color:var(--muted);">${r.unit} (${r.label})</span></span>`).join(' | ')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function loadFromHistory(id) {
+  const entry = history.find(e => e.id === id);
+  if (!entry) return;
+  // restore shared inputs
+  Object.entries(entry.inputs).forEach(([k,v]) => { sharedInputs[k] = String(v); });
+  currentDimension = entry.dim;
+  // find shape key
+  let shapeKey = null;
+  if (entry.dim === '2D') {
+    shapeKey = Object.keys(shapes2D).find(k => shapes2D[k].label === entry.shape);
+    if (shapeKey) { currentShape = shapeKey; buildCalcPage(shapeKey, '2D'); }
+  } else {
+    shapeKey = Object.keys(shapes3D).find(k => shapes3D[k].label === entry.shape);
+    if (shapeKey) { currentShape = shapeKey; buildCalcPage(shapeKey, '3D'); }
+  }
+  showPage('page-calc');
+  setTimeout(calculate, 100);
+}
+
+function clearHistory() {
+  if (!confirm('Hapus semua riwayat?')) return;
+  history = [];
+  localStorage.setItem('geocalc-history', JSON.stringify(history));
+  renderHistory();
+}
+</script>
+</body>
+</html>
